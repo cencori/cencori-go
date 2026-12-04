@@ -164,7 +164,7 @@ func catalogBase(base string) string {
 }
 
 func getCatalog[T any](ctx context.Context, address string) (*T, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, http.NoBody)
 	if err != nil {
 		return nil, err
 	}

@@ -51,7 +51,7 @@ type Usage struct {
 }
 
 func (u Usage) add(raw any) Usage {
-	m, _ := raw.(map[string]any)
+	m := obj(raw)
 	return Usage{
 		InputTokens:  u.InputTokens + intOf(m["input_tokens"]),
 		OutputTokens: u.OutputTokens + intOf(m["output_tokens"]),
@@ -392,15 +392,15 @@ func (l *loop) readTurn(resp *http.Response, agentName, sessionID string) (turnO
 		d := e.data
 		switch e.name {
 		case "output_text.delta":
-			if delta, _ := d["delta"].(string); delta != "" {
+			if delta := str(d["delta"]); delta != "" {
 				text += delta
 				l.emit(Event{Type: "text_delta", Delta: delta, AgentName: agentName})
 			}
 		case "tool_call.completed":
 			// render_ui runs on Cencori: a valid widget arrives as the call's output.
-			o, _ := d["output"].(map[string]any)
-			widget, _ := o["widget"].(map[string]any)
-			widgetID, _ := o["widget_id"].(string)
+			o := obj(d["output"])
+			widget := obj(o["widget"])
+			widgetID := str(o["widget_id"])
 			if d["tool"] == "render_ui" && o["ok"] == true && widget != nil && widgetID != "" {
 				callID := fmt.Sprint(d["action_id"])
 				l.items = append(l.items, RunItem{Type: "widget", AgentName: agentName, CallID: callID, WidgetID: widgetID, Widget: widget})
@@ -410,15 +410,23 @@ func (l *loop) readTurn(resp *http.Response, agentName, sessionID string) (turnO
 			out = turnOutcome{kind: "paused", usage: d["usage"], trace: d["trace"]}
 			out.pause = pendingPause{ActionID: fmt.Sprint(d["action_id"]), Text: text}
 			if raw, ok := d["actions"].([]any); ok {
-				data, _ := json.Marshal(raw) //nolint:errcheck // re-encoding decoded JSON
-				_ = json.Unmarshal(data, &out.pause.Actions)
+				data, merr := json.Marshal(raw)
+				if merr == nil {
+					merr = json.Unmarshal(data, &out.pause.Actions)
+				}
+				if merr != nil {
+					return false, &CencoriRunError{Message: "the paused turn's actions could not be read: " + merr.Error(), Code: "bad_pause", SessionID: sessionID}
+				}
 			} else {
 				tool := fmt.Sprint(d["tool"])
 				var args any = map[string]any{}
 				if all, ok := d["arguments"].(map[string]any); ok && all[tool] != nil {
 					args = all[tool]
 				}
-				encoded, _ := json.Marshal(args) //nolint:errcheck // re-encoding decoded JSON
+				encoded, merr := json.Marshal(args)
+				if merr != nil {
+					encoded = []byte("{}")
+				}
 				out.pause.Actions = []pausedAction{{ActionID: out.pause.ActionID, Tool: tool, Arguments: string(encoded)}}
 			}
 			return false, nil
@@ -429,8 +437,8 @@ func (l *loop) readTurn(resp *http.Response, agentName, sessionID string) (turnO
 			out = turnOutcome{kind: "with_human"}
 			return false, nil
 		case "turn.failed":
-			o, _ := d["output"].(map[string]any)
-			message, _ := o["error"].(string)
+			o := obj(d["output"])
+			message := str(o["error"])
 			if message == "" {
 				message = "The turn failed."
 			}
@@ -440,8 +448,8 @@ func (l *loop) readTurn(resp *http.Response, agentName, sessionID string) (turnO
 			if !ok {
 				e = d
 			}
-			message, _ := e["message"].(string)
-			code, _ := e["code"].(string)
+			message := str(e["message"])
+			code := str(e["code"])
 			if message == "" {
 				message = "The turn failed."
 			}
@@ -462,20 +470,20 @@ func completedText(streamed string, d map[string]any) string {
 	if streamed != "" {
 		return streamed
 	}
-	out, _ := d["output"].(map[string]any)
+	out := obj(d["output"])
 	if s, ok := out["text"].(string); ok {
 		return s
 	}
 	text := ""
-	items, _ := out["output"].([]any)
+	items := list(out["output"])
 	for _, raw := range items {
-		item, _ := raw.(map[string]any)
+		item := obj(raw)
 		if item["type"] != "message" {
 			continue
 		}
-		content, _ := item["content"].([]any)
+		content := list(item["content"])
 		for _, rc := range content {
-			c, _ := rc.(map[string]any)
+			c := obj(rc)
 			if s, ok := c["text"].(string); ok && c["type"] == "output_text" {
 				text += s
 			}
@@ -485,9 +493,9 @@ func completedText(streamed string, d map[string]any) string {
 }
 
 func stepOf(agentName string, usage, trace any) RunStep {
-	t, _ := trace.(map[string]any)
-	model, _ := t["model"].(string)
-	provider, _ := t["provider"].(string)
+	t := obj(trace)
+	model := str(t["model"])
+	provider := str(t["provider"])
 	return RunStep{
 		AgentName:       agentName,
 		Model:           model,
@@ -570,7 +578,7 @@ func (l *loop) run(input Input, resumed *RunState) (*RunResult, error) {
 			first["widgets"] = true
 		}
 		if sessionID != "" {
-			resp, err = l.t.turn(l.ctx, sessionID, first)
+			resp, err = l.t.turn(l.ctx, sessionID, first) //nolint:bodyclose // readTurn reads and closes it
 		} else {
 			metadata := map[string]string{}
 			for k, v := range l.opts.Metadata {
@@ -578,7 +586,7 @@ func (l *loop) run(input Input, resumed *RunState) (*RunResult, error) {
 			}
 			// The console counts a session as an Agents SDK one by this tag; the language is extra.
 			metadata["sdk"], metadata["sdk_language"], metadata["agent"] = sdkTag, "go", l.start.Name
-			sessionID, resp, err = l.t.createSessionWithTurn(l.ctx, metadata, first, agent.CencoriAgentID)
+			sessionID, resp, err = l.t.createSessionWithTurn(l.ctx, metadata, first, agent.CencoriAgentID) //nolint:bodyclose // readTurn reads and closes it
 		}
 		if err != nil {
 			return nil, err
@@ -592,8 +600,8 @@ func (l *loop) run(input Input, resumed *RunState) (*RunResult, error) {
 
 	for {
 		if resp != nil {
+			// Every path below returns or sets resp to the next turn's stream.
 			outcome, terr := l.readTurn(resp, agent.Name, sessionID)
-			resp = nil
 			if terr != nil {
 				return nil, terr
 			}
@@ -750,7 +758,9 @@ func (l *loop) run(input Input, resumed *RunState) (*RunResult, error) {
 				var args struct {
 					Reason string `json:"reason"`
 				}
-				_ = json.Unmarshal(argsJSON(r.action.Arguments), &args)
+				if json.Unmarshal(argsJSON(r.action.Arguments), &args) != nil {
+					args.Reason = ""
+				}
 				l.emit(Event{Type: "human_handoff", Reason: args.Reason, AgentName: agent.Name})
 			}
 		}
@@ -769,7 +779,7 @@ func (l *loop) run(input Input, resumed *RunState) (*RunResult, error) {
 
 		turnsUsed++
 		resumed = nil
-		if resp, err = l.t.resume(l.ctx, sessionID, pending.ActionID, toolResults, next); err != nil {
+		if resp, err = l.t.resume(l.ctx, sessionID, pending.ActionID, toolResults, next); err != nil { //nolint:bodyclose // readTurn reads and closes it
 			return nil, err
 		}
 		pending = nil
@@ -783,8 +793,9 @@ func intOf(v any) int {
 	case int:
 		return n
 	case string:
-		i, _ := strconv.Atoi(n)
-		return i
+		if i, err := strconv.Atoi(n); err == nil {
+			return i
+		}
 	}
 	return 0
 }
@@ -796,8 +807,9 @@ func floatOf(v any) float64 {
 	case int:
 		return float64(n)
 	case string:
-		f, _ := strconv.ParseFloat(n, 64)
-		return f
+		if f, err := strconv.ParseFloat(n, 64); err == nil {
+			return f
+		}
 	}
 	return 0
 }

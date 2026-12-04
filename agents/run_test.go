@@ -430,7 +430,7 @@ func TestSchemaFor(t *testing.T) {
 		Include string   `json:"include,omitempty" enum:"items,all"`
 		Limit   *int     `json:"limit"`
 		Tags    []string `json:"tags,omitempty"`
-		skip    string
+		skip    string   //nolint:unused // checks that unexported fields are left out
 	}
 	s := SchemaFor(args{})
 	props := s["properties"].(map[string]any)

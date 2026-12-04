@@ -468,7 +468,7 @@ func (s *UsageService) Events(ctx context.Context, filter *UsageFilter, limit in
 // ExportCSV returns usage as invoice-ready CSV text.
 func (s *UsageService) ExportCSV(ctx context.Context, filter *UsageFilter) (string, error) {
 	pairs := append([]string{"format", "csv"}, filter.pairs()...)
-	req, err := http.NewRequestWithContext(ctx, "GET", s.c.BaseURL+"/v1/usage/export"+query(pairs...), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", s.c.BaseURL+"/v1/usage/export"+query(pairs...), http.NoBody)
 	if err != nil {
 		return "", err
 	}

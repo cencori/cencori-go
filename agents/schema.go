@@ -51,7 +51,8 @@ func schemaOf(t reflect.Type, seen map[reflect.Type]bool) map[string]any {
 		return map[string]any{"type": "array", "items": schemaOf(t.Elem(), seen)}
 	case reflect.Map:
 		return map[string]any{"type": "object", "additionalProperties": schemaOf(t.Elem(), seen)}
-	case reflect.Interface:
+	case reflect.Interface, reflect.Invalid, reflect.Uintptr, reflect.Complex64, reflect.Complex128,
+		reflect.Chan, reflect.Func, reflect.Pointer, reflect.UnsafePointer:
 		return map[string]any{}
 	case reflect.Struct:
 		if seen[t] {
@@ -66,13 +67,18 @@ func schemaOf(t reflect.Type, seen map[reflect.Type]bool) map[string]any {
 			if !f.IsExported() {
 				continue
 			}
-			name, opts, _ := strings.Cut(f.Tag.Get("json"), ",")
+			tag := strings.SplitN(f.Tag.Get("json"), ",", 2)
+			name, opts := tag[0], ""
+			if len(tag) == 2 {
+				opts = tag[1]
+			}
 			if name == "-" {
 				continue
 			}
 			if f.Anonymous && name == "" && f.Type.Kind() == reflect.Struct {
 				embedded := schemaOf(f.Type, seen)
-				for k, v := range embedded["properties"].(map[string]any) {
+				props, _ := embedded["properties"].(map[string]any) //nolint:errcheck // schemaOf always builds this map for structs
+				for k, v := range props {
 					properties[k] = v
 				}
 				if req, ok := embedded["required"].([]string); ok {
