@@ -15,6 +15,11 @@ Official Go SDK for the Cencori - unified access to OpenAI, Anthropic, and Googl
 - **Complete analytics** - Token usage and cost tracking
 - **Streaming support** - Real-time response streaming
 - **Web intelligence** - First-party fetch, extraction, crawl, and evidence-bearing search
+- **Agents SDK** - Agents in code with your own tools, run on Cencori (`cencori-go/agents`)
+- **Observability** - Traces of your AI app in Cencori (`cencori-go/observe`)
+- **Memory** - What your app remembers about each user, searched by meaning
+- **Judgment** - Structured decisions as probabilities
+- **Embedded Agents** - Multi-tenant agent backend: tenants, runs, approvals, knowledge, usage
 - **Type-safe** - Full Go type safety with generics
 
 ## Installation
@@ -148,6 +153,125 @@ crawl, err := client.Web.Crawl(context.Background(), &cencori.WebCrawlParams{
 ```
 
 Fetched page content is marked as untrusted input. Search results include evidence quotations, retrieval timestamps, and content hashes for citation workflows.
+
+### Memory
+
+What your app remembers about each user (or session, workspace, org), searched by meaning:
+
+```go
+_, err := client.Memory.Write(ctx, &cencori.WriteMemoryParams{
+    MemoryScopeKeys: cencori.MemoryScopeKeys{UserID: "u_123"},
+    Content:         "Prefers window seats",
+})
+_, err = client.Memory.Remember(ctx, "u_123", &cencori.RememberParams{User: "I'm vegetarian", Assistant: "Noted!"})
+
+facts, err := client.Memory.Recall(ctx, "u_123", "dinner plans", nil) // text for a system prompt, framed as untrusted notes
+```
+
+Also `SearchUser`, `List`, `Fetch`, `Forget`, `ForgetByFilter`, `ForgetSuggestions`, `WriteBatch`, `Export`, `WriteStatus`, and the entity graph (`RememberGraph`, `Graph`, `Entities`). The older namespace API (`CreateNamespace`, `Store`, `Search`, ...) is unchanged.
+
+### Judgment
+
+Structured decisions as probabilities, not generated text:
+
+```go
+result, err := client.Judgment.Judge(ctx, &cencori.JudgeParams{
+    State: "I was charged twice. Please refund the duplicate.",
+    Questions: map[string]cencori.JudgmentQuestion{
+        "requests_refund": {Type: cencori.QuestionNoul, Instructions: "Does the customer request a refund?"},
+        "department": {Type: cencori.QuestionChoice, Instructions: "Which team should handle this?",
+            Criteria: map[string]string{"billing": "Payments, refunds", "technical": "Bugs, outages"}},
+    },
+})
+fmt.Println(result.Answers["requests_refund"].Noul, result.Answers["department"].Choice)
+```
+
+### Models and Catalog
+
+```go
+available := true
+models, err := client.Models.List(ctx, &cencori.ListModelsParams{Available: &available}) // what your project can call
+
+shelf, err := cencori.ListCatalogModels(ctx, &cencori.CatalogFilters{Type: "chat"}) // public catalog, no key
+logo := cencori.ProviderLogoURL("anthropic", "")
+```
+
+### Embedded Agents
+
+A multi-tenant agent backend: tenants, versions, installations, runs, approvals, knowledge, skills, connections, MCP servers, webhooks, usage, end users and rate plans. Results are the API's JSON (`cencori.JSON`).
+
+```go
+tenant, err := client.Embedded.Tenants.Create(ctx, "company_123", "Acme Ltd", nil, cencori.WithIdempotencyKey("tenant-acme-v1"))
+run, err := client.Embedded.Runs.Create(ctx, "agt_...", cencori.JSON{"mode": "background", "input": cencori.JSON{}})
+_, err = client.Embedded.Actions.Approve(ctx, "act_123", "ada@example.com")
+usage, err := client.Embedded.Usage.Summary(ctx, &cencori.UsageFilter{Days: 30})
+```
+
+Full reference: https://cencori.com/openapi/embedded-agents.json.
+
+## Agents SDK
+
+`github.com/cencori/cencori-go/agents`: build agents in code. Your tools run in your process; the agent loop, sessions, approvals, memory, guardrails, billing and traces run on Cencori, with any model in the catalog.
+
+```go
+import "github.com/cencori/cencori-go/agents"
+
+type OrderArgs struct {
+    OrderID string `json:"order_id" description:"The order number, like 1042."`
+}
+
+getOrder := agents.NewTool("get_order", "Look up an order by id.",
+    func(ctx context.Context, rc *agents.RunContext, args OrderArgs) (any, error) {
+        return db.FindOrder(ctx, args.OrderID)
+    })
+
+refund := agents.NewTool("refund", "Refund an order.", refundOrder, agents.WithApproval())
+
+support := &agents.Agent{
+    Name:         "Support",
+    Instructions: "Answer order questions. Be brief.",
+    Model:        "claude-sonnet-4-5",
+    Tools:        []agents.Tool{getOrder, refund, agents.WebSearch(0, "")},
+}
+
+result, err := agents.Run(ctx, support, "Where is order 1042?", nil) // reads CENCORI_API_KEY
+fmt.Println(result.FinalText())
+```
+
+- **Tools**: `NewTool` builds the JSON Schema from the argument struct (`json` names, `description` and `enum` tags; pointers and `omitempty` are optional).
+- **Conversations**: pass `RunOptions{SessionID: result.SessionID}` to continue one.
+- **Approvals**: an interrupted run has `result.Interruptions`; call `result.State.Approve(callID)` or `Reject(callID, message)`, then `agents.Resume(ctx, agent, result.State, nil)`. `RunState` marshals to JSON for deciding later, and any Cencori SDK (TypeScript, Python, Go) can resume it.
+- **Streaming**: `RunOptions{OnEvent: func(e agents.Event) { ... }}` receives text deltas, tool calls and handoffs as they happen.
+- **Handoffs and agents as tools**: `Handoffs: []*agents.Agent{billing}`, or `Tools: []agents.Tool{researcher.AsTool("", "")}`.
+- **Structured output**: `OutputSchema: agents.SchemaFor(Answer{})`, then `result.DecodeOutput(&answer)`.
+- **Guardrails**: `InputGuardrails` / `OutputGuardrails` stop the run with `GuardrailTripwireTriggered`.
+- **Stored agents**: `agents.FromCencori("agent_123")` runs an agent from the console.
+- **Human handoff**: `agents.HumanHandoff("", onHandoff)`, then `HumanReply`, `ReleaseToAgent`, `GetHumanStatus`.
+- **Images and files**: `agents.Run(ctx, agent, []agents.InputItem{agents.Message(agents.InputText("..."), agents.File("invoice.pdf", data))}, nil)`.
+
+## Observability
+
+`github.com/cencori/cencori-go/observe`: traces of your AI app in Cencori → Observability.
+
+```go
+import "github.com/cencori/cencori-go/observe"
+
+shutdown, err := observe.Start(nil) // first thing; reads CENCORI_API_KEY
+defer shutdown(context.Background())
+
+// Model calls through the OpenAI and Anthropic Go SDKs are recorded when given observe's HTTP client:
+client := openai.NewClient(option.WithHTTPClient(observe.HTTPClient()))
+
+// Who a request is for, and steps of your own:
+ctx = observe.WithContext(ctx, observe.Context{UserID: "u_123", SessionID: "chat_9"})
+ctx, step := observe.Trace(ctx, "answer-ticket", observe.Agent, ticket.Text)
+answer, err := answerTicket(ctx, ticket)
+step.End(answer, err)
+```
+
+- `observe.Options{CaptureContent: &off}` (or `CENCORI_OBSERVE_CONTENT=false`) keeps prompts and replies in your app; Cencori still gets models, tokens, timing and errors.
+- In serverless functions, call `observe.Flush(ctx)` before returning.
+- Already using OpenTelemetry? Add `sdktrace.WithBatcher(observe.NewExporter(nil))` to your provider.
 
 ## Examples
 
