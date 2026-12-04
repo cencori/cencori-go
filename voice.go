@@ -117,7 +117,7 @@ func (s *VoiceService) Speak(ctx context.Context, params *SpeakParams) (*SpeakRe
 	if err != nil {
 		return nil, fmt.Errorf("execute request: %w", err)
 	}
-	defer resp.Body.Close() //nolint:errcheck
+	defer resp.Body.Close() //nolint:errcheck // closing the response body
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, handleError(resp)
@@ -199,7 +199,7 @@ func (s *VoiceService) Transcribe(ctx context.Context, audio []byte, params *Tra
 	if err != nil {
 		return nil, fmt.Errorf("execute request: %w", err)
 	}
-	defer resp.Body.Close() //nolint:errcheck
+	defer resp.Body.Close() //nolint:errcheck // closing the response body
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, handleError(resp)
@@ -245,7 +245,7 @@ func (s *VoiceService) ListModels(ctx context.Context) (*VoiceModels, error) {
 }
 
 func (s *VoiceService) getModels(ctx context.Context, path string) ([]map[string]any, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", s.client.BaseURL+path, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", s.client.BaseURL+path, http.NoBody)
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +254,7 @@ func (s *VoiceService) getModels(ctx context.Context, path string) ([]map[string
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close() //nolint:errcheck
+	defer resp.Body.Close() //nolint:errcheck // closing the response body
 	if resp.StatusCode != http.StatusOK {
 		return nil, handleError(resp)
 	}

@@ -34,7 +34,7 @@ func (s *TelemetryService) ReportWebRequest(ctx context.Context, payload *WebTel
 	if err != nil {
 		return
 	}
-	resp.Body.Close()
+	resp.Body.Close() //nolint:errcheck // closing the response body
 }
 
 // ReportWebRequestAsync is an async variant that launches the request in a goroutine.

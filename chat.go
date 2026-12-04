@@ -274,14 +274,14 @@ func (s *ChatService) RagStream(ctx context.Context, params *RagRequest) (<-chan
 	req.Header.Set("CENCORI_API_KEY", s.client.APIKey)
 	req.Header.Set("Accept", "text/event-stream")
 
-	resp, err := s.client.httpClient.Do(req)
+	resp, err := s.client.httpClient.Do(req) //nolint:bodyclose // closed below, or by the stream reader
 	if err != nil {
 		return nil, fmt.Errorf("execute request: %w", err)
 	}
 
 	if resp.StatusCode != http.StatusOK {
 		err := handleError(resp)
-		resp.Body.Close()
+		resp.Body.Close() //nolint:errcheck // closing the response body
 		return nil, err
 	}
 
@@ -289,15 +289,14 @@ func (s *ChatService) RagStream(ctx context.Context, params *RagRequest) (<-chan
 
 	go func() {
 		defer close(chunks)
-		defer resp.Body.Close()
-
+		defer resp.Body.Close() //nolint:errcheck // closing the response body
 		done := make(chan struct{})
 		defer close(done)
 
 		go func() {
 			select {
 			case <-ctx.Done():
-				resp.Body.Close()
+				resp.Body.Close() //nolint:errcheck // closing the response body
 			case <-done:
 			}
 		}()
@@ -363,14 +362,14 @@ func (s *ChatService) ResponsesStream(ctx context.Context, params *ResponsesRequ
 	req.Header.Set("CENCORI_API_KEY", s.client.APIKey)
 	req.Header.Set("Accept", "text/event-stream")
 
-	resp, err := s.client.httpClient.Do(req)
+	resp, err := s.client.httpClient.Do(req) //nolint:bodyclose // closed below, or by the stream reader
 	if err != nil {
 		return nil, fmt.Errorf("execute request: %w", err)
 	}
 
 	if resp.StatusCode != http.StatusOK {
 		err := handleError(resp)
-		resp.Body.Close()
+		resp.Body.Close() //nolint:errcheck // closing the response body
 		return nil, err
 	}
 
@@ -378,15 +377,14 @@ func (s *ChatService) ResponsesStream(ctx context.Context, params *ResponsesRequ
 
 	go func() {
 		defer close(events)
-		defer resp.Body.Close()
-
+		defer resp.Body.Close() //nolint:errcheck // closing the response body
 		done := make(chan struct{})
 		defer close(done)
 
 		go func() {
 			select {
 			case <-ctx.Done():
-				resp.Body.Close()
+				resp.Body.Close() //nolint:errcheck // closing the response body
 			case <-done:
 			}
 		}()

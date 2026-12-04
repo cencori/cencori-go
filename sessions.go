@@ -39,8 +39,7 @@ func (s *SessionsService) request(ctx context.Context, method, path string, body
 	if err != nil {
 		return nil, fmt.Errorf("execute request: %w", err)
 	}
-	defer resp.Body.Close()
-
+	defer resp.Body.Close() //nolint:errcheck // closing the response body
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		return nil, handleError(resp)
 	}
@@ -122,7 +121,7 @@ func (s *SessionsService) SubmitTurn(ctx context.Context, sessionID string, para
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		err := handleError(resp)
-		resp.Body.Close()
+		resp.Body.Close() //nolint:errcheck // closing the response body
 		return nil, err
 	}
 
@@ -184,7 +183,7 @@ func (s *SessionsService) Approve(ctx context.Context, sessionID string, params 
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		err := handleError(resp)
-		resp.Body.Close()
+		resp.Body.Close() //nolint:errcheck // closing the response body
 		return nil, err
 	}
 
