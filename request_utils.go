@@ -7,20 +7,48 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 )
 
 const maxResponseSize = 10 * 1024 * 1024
 
 func handleError(resp *http.Response) error {
-	body, _ := io.ReadAll(resp.Body) //nolint:errcheck // reading the response body; error can be ignored here.
-	var apiErr APIError
-	if err := json.Unmarshal(body, &apiErr); err != nil {
-		return &APIError{
-			StatusCode: resp.StatusCode,
-			Message:    string(body),
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseSize)) //nolint:errcheck // reading the response body; error can be ignored here.
+	// Endpoints answer {"error": "message", "code": ...}, {"error": {"message", "code"}}
+	// or {"error": "code", "message": "message"}.
+	var raw struct {
+		Error   json.RawMessage `json:"error"`
+		Message string          `json:"message"`
+		Code    string          `json:"code"`
+		Details map[string]any  `json:"details"`
+	}
+	if err := json.Unmarshal(body, &raw); err != nil || (len(raw.Error) == 0 && raw.Message == "") {
+		return &APIError{StatusCode: resp.StatusCode, Message: strings.TrimSpace(string(body))}
+	}
+	apiErr := APIError{StatusCode: resp.StatusCode, Code: raw.Code, Message: raw.Message, Details: raw.Details}
+	var text string
+	var nested struct {
+		Message string `json:"message"`
+		Code    string `json:"code"`
+	}
+	switch {
+	case json.Unmarshal(raw.Error, &text) == nil:
+		if apiErr.Message == "" {
+			apiErr.Message = text
+		} else if apiErr.Code == "" {
+			apiErr.Code = text
+		}
+	case json.Unmarshal(raw.Error, &nested) == nil:
+		if apiErr.Message == "" {
+			apiErr.Message = nested.Message
+		}
+		if apiErr.Code == "" {
+			apiErr.Code = nested.Code
 		}
 	}
-	apiErr.StatusCode = resp.StatusCode
+	if apiErr.Message == "" {
+		apiErr.Message = http.StatusText(resp.StatusCode)
+	}
 	apiErr.fillSentinel() // Attach the ErrInvalidAPIKey etc.
 	return &apiErr
 }
@@ -43,7 +71,7 @@ func handleError(resp *http.Response) error {
 // Returns:
 //   - a pointer to the decoded response of type Resp
 //   - an error if marshaling, creating, executing the request, or decoding the response fails
-//   - an error if the response status code is not OK (200)
+//   - an error if the response status code is not 2xx
 func doRequest[Req any, Resp any](
 	c *Client,
 	ctx context.Context,
@@ -75,7 +103,8 @@ func doRequest[Req any, Resp any](
 	}
 	defer resp.Body.Close() //nolint:errcheck // Closing the response body; error can be ignored here.
 
-	if resp.StatusCode != http.StatusOK {
+	// Created (201) and Accepted (202) are successes too.
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return nil, handleError(resp)
 	}
 

@@ -41,6 +41,8 @@ type Client struct {
 	Sessions  *SessionsService
 	Telemetry *TelemetryService
 	Web       *WebService
+	Judgment  *JudgmentService
+	Models    *ModelsService
 	Compute   *ComputeService
 	Workflow  *WorkflowService
 	Storage   *StorageService
@@ -81,6 +83,8 @@ func NewClient(opts ...Option) (*Client, error) {
 	c.Sessions = &SessionsService{client: c}
 	c.Telemetry = &TelemetryService{client: c}
 	c.Web = &WebService{client: c}
+	c.Judgment = &JudgmentService{client: c}
+	c.Models = &ModelsService{client: c}
 	c.Compute = &ComputeService{client: c}
 	c.Workflow = &WorkflowService{client: c}
 	c.Storage = &StorageService{client: c, Vectors: &VectorsSubmodule{client: c}}
