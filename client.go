@@ -43,9 +43,11 @@ type Client struct {
 	Web       *WebService
 	Judgment  *JudgmentService
 	Models    *ModelsService
-	Compute   *ComputeService
-	Workflow  *WorkflowService
-	Storage   *StorageService
+	// Embedded is the multi-tenant agent backend (tenants, runs, approvals, ...).
+	Embedded *EmbeddedService
+	Compute  *ComputeService
+	Workflow *WorkflowService
+	Storage  *StorageService
 }
 
 type Option func(*ClientOptions)
@@ -85,6 +87,7 @@ func NewClient(opts ...Option) (*Client, error) {
 	c.Web = &WebService{client: c}
 	c.Judgment = &JudgmentService{client: c}
 	c.Models = &ModelsService{client: c}
+	c.Embedded = newEmbedded(c)
 	c.Compute = &ComputeService{client: c}
 	c.Workflow = &WorkflowService{client: c}
 	c.Storage = &StorageService{client: c, Vectors: &VectorsSubmodule{client: c}}
