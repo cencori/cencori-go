@@ -17,3 +17,6 @@ require (
 	go.opentelemetry.io/otel/metric v1.44.0 // indirect
 	golang.org/x/sys v0.45.0 // indirect
 )
+
+// These versions carried a planted VS Code task and a disguised script. Use v1.6.2 or later.
+retract [v1.6.0, v1.6.1]
