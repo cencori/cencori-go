@@ -28,7 +28,7 @@ func (s *TelemetryService) ReportWebRequest(ctx context.Context, payload *WebTel
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("CENCORI_API_KEY", s.client.APIKey)
+	req.Header.Set("Cencori-Api-Key", s.client.APIKey)
 
 	resp, err := s.client.httpClient.Do(req)
 	if err != nil {

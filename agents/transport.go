@@ -57,7 +57,7 @@ func (t *transport) send(ctx context.Context, method, path string, body any, ses
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("CENCORI_API_KEY", t.apiKey)
+	req.Header.Set("Cencori-Api-Key", t.apiKey)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream, application/json")
 	resp, err := t.http.Do(req)

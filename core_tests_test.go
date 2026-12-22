@@ -429,8 +429,8 @@ func TestConcurrency_Race(t *testing.T) {
 func TestHeaderInjection(t *testing.T) {
 	apiKey := "test-key-123"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("CENCORI_API_KEY") != apiKey {
-			t.Errorf("expected API key %s, got %s", apiKey, r.Header.Get("CENCORI_API_KEY"))
+		if r.Header.Get("Cencori-Api-Key") != apiKey {
+			t.Errorf("expected API key %s, got %s", apiKey, r.Header.Get("Cencori-Api-Key"))
 		}
 		if r.Header.Get("Content-Type") != "application/json" {
 			t.Errorf("expected Content-Type application/json, got %s", r.Header.Get("Content-Type"))

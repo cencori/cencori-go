@@ -51,7 +51,7 @@ func (c *Client) callJSON(ctx context.Context, method, path string, body any, op
 		return nil, fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("CENCORI_API_KEY", c.APIKey)
+	req.Header.Set("Cencori-Api-Key", c.APIKey)
 	for key, value := range cfg.headers {
 		req.Header.Set(key, value)
 	}
@@ -472,7 +472,7 @@ func (s *UsageService) ExportCSV(ctx context.Context, filter *UsageFilter) (stri
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("CENCORI_API_KEY", s.c.APIKey)
+	req.Header.Set("Cencori-Api-Key", s.c.APIKey)
 	resp, err := s.c.httpClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("execute request: %w", err)

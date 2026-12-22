@@ -33,7 +33,7 @@ func (s *SessionsService) request(ctx context.Context, method, path string, body
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("CENCORI_API_KEY", s.client.APIKey)
+	req.Header.Set("Cencori-Api-Key", s.client.APIKey)
 
 	resp, err := s.client.httpClient.Do(req)
 	if err != nil {
@@ -112,7 +112,7 @@ func (s *SessionsService) SubmitTurn(ctx context.Context, sessionID string, para
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("CENCORI_API_KEY", s.client.APIKey)
+	req.Header.Set("Cencori-Api-Key", s.client.APIKey)
 
 	resp, err := s.client.httpClient.Do(req)
 	if err != nil {
@@ -174,7 +174,7 @@ func (s *SessionsService) Approve(ctx context.Context, sessionID string, params 
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("CENCORI_API_KEY", s.client.APIKey)
+	req.Header.Set("Cencori-Api-Key", s.client.APIKey)
 
 	resp, err := s.client.httpClient.Do(req)
 	if err != nil {

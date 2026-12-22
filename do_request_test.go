@@ -11,7 +11,7 @@ import (
 
 func TestDoRequest_Success(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("CENCORI_API_KEY") != "test-key" {
+		if r.Header.Get("Cencori-Api-Key") != "test-key" {
 			t.Fatal("API key not sent")
 		}
 

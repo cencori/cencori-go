@@ -23,7 +23,7 @@ func fakeCencori(t *testing.T, status int, reply any) (*Client, *recorder) {
 	rec := &recorder{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec.method, rec.path, rec.rawQuery = r.Method, r.URL.Path, r.URL.RawQuery
-		if r.Header.Get("CENCORI_API_KEY") != "csk_test" {
+		if r.Header.Get("Cencori-Api-Key") != "csk_test" {
 			t.Errorf("missing API key header")
 		}
 		raw, _ := io.ReadAll(r.Body)

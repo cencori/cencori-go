@@ -72,7 +72,7 @@ func (s *ChatService) Stream(ctx context.Context, params *ChatParams) (<-chan St
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("CENCORI_API_KEY", s.client.APIKey)
+	req.Header.Set("Cencori-Api-Key", s.client.APIKey)
 	req.Header.Set("Accept", "text/event-stream")
 
 	resp, err := s.client.httpClient.Do(req) //nolint:bodyclose // Body is closed by the streaming goroutine
@@ -271,7 +271,7 @@ func (s *ChatService) RagStream(ctx context.Context, params *RagRequest) (<-chan
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("CENCORI_API_KEY", s.client.APIKey)
+	req.Header.Set("Cencori-Api-Key", s.client.APIKey)
 	req.Header.Set("Accept", "text/event-stream")
 
 	resp, err := s.client.httpClient.Do(req) //nolint:bodyclose // closed below, or by the stream reader
@@ -359,7 +359,7 @@ func (s *ChatService) ResponsesStream(ctx context.Context, params *ResponsesRequ
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("CENCORI_API_KEY", s.client.APIKey)
+	req.Header.Set("Cencori-Api-Key", s.client.APIKey)
 	req.Header.Set("Accept", "text/event-stream")
 
 	resp, err := s.client.httpClient.Do(req) //nolint:bodyclose // closed below, or by the stream reader

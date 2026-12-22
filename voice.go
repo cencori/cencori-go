@@ -111,7 +111,7 @@ func (s *VoiceService) Speak(ctx context.Context, params *SpeakParams) (*SpeakRe
 		return nil, fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("CENCORI_API_KEY", s.client.APIKey)
+	req.Header.Set("Cencori-Api-Key", s.client.APIKey)
 
 	resp, err := s.client.httpClient.Do(req)
 	if err != nil {
@@ -193,7 +193,7 @@ func (s *VoiceService) Transcribe(ctx context.Context, audio []byte, params *Tra
 		return nil, fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
-	req.Header.Set("CENCORI_API_KEY", s.client.APIKey)
+	req.Header.Set("Cencori-Api-Key", s.client.APIKey)
 
 	resp, err := s.client.httpClient.Do(req)
 	if err != nil {
@@ -249,7 +249,7 @@ func (s *VoiceService) getModels(ctx context.Context, path string) ([]map[string
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("CENCORI_API_KEY", s.client.APIKey)
+	req.Header.Set("Cencori-Api-Key", s.client.APIKey)
 	resp, err := s.client.httpClient.Do(req)
 	if err != nil {
 		return nil, err

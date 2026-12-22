@@ -82,7 +82,7 @@ func newFake(t *testing.T, script ...any) *fake {
 		var body map[string]any
 		_ = json.Unmarshal(raw, &body)
 		f.requests = append(f.requests, request{r.URL.Path, body})
-		if r.Header.Get("CENCORI_API_KEY") != "csk_test" {
+		if r.Header.Get("Cencori-Api-Key") != "csk_test" {
 			t.Errorf("missing key")
 		}
 		if r.URL.Path == "/v1/sessions" {
